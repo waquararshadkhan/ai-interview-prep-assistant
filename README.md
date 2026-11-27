@@ -13,8 +13,8 @@ question ──► TF-IDF search over notes/ (top 3 sections) ──► Gemini a
 ```
 
 1. `notes/` holds 12 Markdown files (arrays, sliding window, hashing, binary search, linked lists, trees/graphs, DP, sorting, and four SQL topics). Each `## ` heading becomes one searchable section (45 in total).
-2. `rag.py` indexes the sections with TF-IDF (scikit-learn) and retrieves the 3 most similar to the question.
-3. Only those sections are sent to Google Gemini (`gemini-flash-latest`, free tier, temperature 0.2) with instructions to answer from them, cite section ids, and refuse to use outside knowledge.
+2. `rag.py` indexes the sections with TF-IDF (scikit-learn, word 1-2 grams with light stemming) and retrieves the 3 most similar to the question.
+3. Only those sections are sent to Google Gemini (free tier, temperature 0.2) with instructions to answer from them, cite section ids, and refuse to use outside knowledge. If a model is busy or out of free quota, the next Flash model is tried (3.8 → 3.7 → 3.5 → 3.1-lite).
 4. `app.py` is the Streamlit chat UI.
 
 **Why TF-IDF instead of embeddings?** With 45 short sections, keyword search already finds the right section for every in-scope test question. It also needs no extra model download, so the app stays light enough for the free Streamlit tier.
@@ -30,11 +30,18 @@ python eval/run_eval.py --answers  # also scores answers (needs GEMINI_API_KEY)
 
 | Metric | Result |
 |---|---|
-| Right note section in top 3 (29 in-scope questions) | **29/29 (100%)** |
-| Answers containing the expected key ideas (keyword check) | _run with --answers_ |
-| Average latency per question | _run with --answers_ |
+| Right note section ranked **first** (29 in-scope questions) | **29/29 (100%)** |
+| Off-topic question answered with "My notes don't cover this yet." | **Yes** (no AI call needed) |
+| Answers correct on manual review | **29/30** (the 30th hit a Google 503 "high demand" error on every model) |
+| Answers passing the automatic keyword check | 26/30 (3 misses were correct answers worded differently, e.g. "two-pointers") |
+| Average latency per question | 14.6 s (includes waiting on busy/over-quota free models before falling back) |
 
-Results are saved to `eval/results.csv` with an empty `answer_ok_manual` column for checking answers by hand.
+Full answers and verdicts are in `eval/results.csv`.
+
+### What I changed after testing
+
+- **Search:** plain word matching treated "work" and "works" as different words, so "How does binary search work?" missed the main section. Adding light suffix stripping fixed that (right section ranked first for 29/29), while off-topic questions still score 0.
+- **Free-tier limits:** the free tier allows about 20 requests per day per model and the newest model is often overloaded. The app now falls back through four Flash models on 503/429/404 errors instead of failing.
 
 ## Run locally
 

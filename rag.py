@@ -16,14 +16,18 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from google import genai
-from google.genai import types
-from sklearn.feature_extraction.text import TfidfVectorizer
+from google.genai import errors, types
+from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS, TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 
 NOTES_DIR = Path(__file__).parent / "notes"
-# "gemini-flash-latest" always points to Google's current Flash model (free tier).
-# Override with the GEMINI_MODEL environment variable if Google renames it.
-MODEL = os.environ.get("GEMINI_MODEL", "gemini-flash-latest")
+# Free-tier Flash models, tried in order. Free quotas are per model, so if one is
+# overloaded (503), out of quota (429) or retired (404), the next one answers instead. Set GEMINI_MODEL to force a single model.
+MODELS = (
+    [os.environ["GEMINI_MODEL"]] if os.environ.get("GEMINI_MODEL")
+    else ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.5-flash", "gemini-3.1-flash-lite"]
+)
+MODEL = MODELS[0]
 TOP_K = 3
 MIN_SCORE = 0.05  # below this, retrieval found nothing relevant
 NOT_COVERED = "My notes don't cover this yet."
@@ -60,10 +64,24 @@ def load_chunks(notes_dir: Path = NOTES_DIR) -> list[Chunk]:
     return chunks
 
 
+def _stem(word: str) -> str:
+    """Very light suffix stripping so "works"/"work" and "searching"/"search" match."""
+    for suffix in ("ing", "ed", "es", "s"):
+        if word.endswith(suffix) and len(word) - len(suffix) >= 3 and not word.endswith("ss"):
+            return word[: -len(suffix)]
+    return word
+
+
+def tokenize(text: str) -> list[str]:
+    return [_stem(w) for w in re.findall(r"[a-z0-9]+", text.lower()) if w not in ENGLISH_STOP_WORDS]
+
+
 class Retriever:
     def __init__(self, chunks: list[Chunk]):
         self.chunks = chunks
-        self.vectorizer = TfidfVectorizer(ngram_range=(1, 2), stop_words="english", sublinear_tf=True)
+        self.vectorizer = TfidfVectorizer(
+            tokenizer=tokenize, lowercase=False, token_pattern=None, ngram_range=(1, 2), sublinear_tf=True
+        )
         self.matrix = self.vectorizer.fit_transform(c.title + " " + c.text for c in chunks)
 
     def search(self, query: str, k: int = TOP_K) -> list[tuple[Chunk, float]]:
@@ -83,20 +101,34 @@ def answer(client: genai.Client, retriever: Retriever, question: str) -> dict:
         return {"answer": NOT_COVERED, "sources": [], "usage": None}
 
     context = "\n\n".join(f"[{c.id}] {c.text}" for c, _ in hits)
-    response = client.models.generate_content(
-        model=MODEL,
-        contents=f"Notes:\n{context}\n\nQuestion: {question}",
-        config=types.GenerateContentConfig(
-            system_instruction=SYSTEM_PROMPT,
-            temperature=0.2,  # factual answers from notes - keep it steady
-            max_output_tokens=2048,
-        ),
+    config = types.GenerateContentConfig(
+        system_instruction=SYSTEM_PROMPT,
+        temperature=0.2,  # factual answers from notes - keep it steady
+        max_output_tokens=2048,
     )
+
+    response, used_model, last_error = None, None, None
+    for model in MODELS:
+        try:
+            response = client.models.generate_content(
+                model=model, contents=f"Notes:\n{context}\n\nQuestion: {question}", config=config
+            )
+            used_model = model
+            break
+        except errors.ServerError as e:  # overloaded - try the next model
+            last_error = e
+        except errors.ClientError as e:
+            if e.code not in (404, 429):  # e.g. bad key: another model won't help
+                raise
+            last_error = e  # retired for this key, or this model's free quota is used up - try the next
+    if response is None:
+        raise last_error
 
     text = (response.text or "").strip() or "Sorry, I couldn't generate an answer for that one."
     usage = response.usage_metadata
     return {
         "answer": text,
+        "model": used_model,
         "sources": [(c.id, c.title, round(s, 3)) for c, s in hits],
         "usage": {
             "input_tokens": (usage.prompt_token_count or 0) if usage else 0,

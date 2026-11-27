@@ -1,0 +1,224 @@
+question,expected_topic,retrieved,retrieval_ok,answer,answer_ok_auto,answer_ok_manual
+Why is appending to a Python list O(1) amortised?,arrays_and_two_pointers,"arrays_and_two_pointers#1, linked_lists_stacks_queues#4, linked_lists_stacks_queues#1",True,"Appending to a Python list is O(1) amortised because it is implemented as a dynamic array. Most append operations place an element into pre-allocated space in O(1) time. Occasionally, when the array reaches full capacity, it doubles its capacity and copies all existing elements to the new space. Because this expensive resizing step happens infrequently, averaging the total cost over many appends makes each append constant time on average.
+
+```python
+nums = []
+nums.append(10)  # O(1) amortised
+```
+
+Sources: [arrays_and_two_pointers#1]",True,True
+How do I find a pair with a given sum in a sorted array?,arrays_and_two_pointers,"arrays_and_two_pointers#2, arrays_and_two_pointers#4, hashing#2",True,"To find a pair with a given sum in a sorted array, use the two-pointers technique:
+
+1. Initialize two indices: `i` at the beginning (`0`) and `j` at the end (`len(nums) - 1`).
+2. Calculate the current sum `nums[i] + nums[j]`.
+3. If the sum equals the target, return the indices `(i, j)`.
+4. If the sum is smaller than the target, move the left pointer right (`i += 1`) to increase the sum.
+5. If the sum is larger than the target, move the right pointer left (`j -= 1`) to decrease the sum.
+
+This approach takes $O(n)$ time instead of $O(n^2)$ brute force.
+
+```python
+def pair_sum(nums, target):
+    i, j = 0, len(nums) - 1
+    while i < j:
+        s = nums[i] + nums[j]
+        if s == target:
+            return i, j
+        if s < target:
+            i += 1
+        else:
+            j -= 1
+    return None
+```
+
+Sources: [arrays_and_two_pointers#2]",False,True
+How can I detect a cycle in a linked list using O(1) space?,arrays_and_two_pointers,"arrays_and_two_pointers#3, linked_lists_stacks_queues#1, linked_lists_stacks_queues#2",True,"You can detect a cycle using the fast and slow pointers algorithm (Floyd's cycle detection). A slow pointer moves forward by one step at a time, while a fast pointer moves two steps. If the linked list contains a cycle, the fast pointer will eventually meet the slow pointer. This technique successfully detects cycles using O(1) extra space.
+
+Sources: [arrays_and_two_pointers#3]",True,True
+How do prefix sums make range sum queries fast?,arrays_and_two_pointers,"arrays_and_two_pointers#4, arrays_and_two_pointers#3, sliding_window#2",True,"Prefix sums make range sum queries fast by precomputing values during an initial $O(n)$ preprocessing step. A prefix sum array stores `prefix[i]` as the sum of the first `i` elements. Once this array is built, the sum of any subarray range `[l, r]` can be calculated in $O(1)$ time using the formula `prefix[r+1] - prefix[l]`. This avoids having to repeatedly iterate through the elements for every range query.
+
+Sources: [arrays_and_two_pointers#4]",True,True
+When should I use a sliding window?,sliding_window,"sliding_window#1, sliding_window#2, sliding_window#3",True,"Use a sliding window when a problem asks about a contiguous subarray or contiguous substring. Common examples include finding the ""maximum sum of k consecutive elements"", ""longest substring without repeating characters"", or ""smallest subarray with sum at least S"". Instead of recomputing every subarray in $O(n^2)$ or worse, you maintain a $[left, right]$ window and update its state as it moves to achieve $O(n)$ time complexity.
+
+Sources: [sliding_window#1]",True,True
+How do I find the longest substring without repeating characters?,sliding_window,"sliding_window#3, sliding_window#1",True,"To find the longest substring without repeating characters, use a variable-size sliding window `[left, right]`. Grow the window by advancing `right` while keeping track of characters using a set or a last-seen index map. When a repeated character breaks the valid condition, shrink the window by moving `left` past the previous occurrence of that repeated character until it is valid again. Because each index enters and leaves the window at most once, this updates state on the fly in O(n) time instead of recomputing subarrays in O(n^2).
+
+```python
+def length_of_longest_substring(s):
+    seen = {}
+    left = max_len = 0
+    for right, char in enumerate(s):
+        if char in seen and seen[char] >= left:
+            left = seen[char] + 1
+        seen[char] = right
+        max_len = max(max_len, right - left + 1)
+    return max_len
+```
+
+Sources: [sliding_window#1], [sliding_window#3]",True,True
+How does a hash map handle collisions?,hashing,"hashing#1, hashing#2, hashing#3",True,"A collision occurs when two different keys land in the same slot of the hash map's internal array. The hash map resolves this issue using either chaining or open addressing. In the worst-case scenario where many collisions occur, operations like lookup, insert, and delete degrade from O(1) average time to O(n) time.
+
+Sources: [hashing#1]",True,True
+How do I solve Two Sum on an unsorted array in O(n)?,hashing,"hashing#2, linked_lists_stacks_queues#1, arrays_and_two_pointers#4",True,"To solve Two Sum on an unsorted array in O(n) time, you can iterate through the array while storing each number's index in a hash map (dictionary). For each element `x`, check if `target - x` is already present in the dictionary. If it is in the dictionary, return the stored index of `target - x` along with the current index. If not, add `x` and its index to the dictionary and continue scanning. This requires O(n) time and O(n) space.
+
+```python
+def two_sum(nums, target):
+    seen = {}
+    for i, x in enumerate(nums):
+        if target - x in seen:
+            return seen[target - x], i
+        seen[x] = i
+```
+
+Sources: [hashing#2]",True,True
+How does binary search work and what is its time complexity?,binary_search,"binary_search#1, binary_search#3, trees_and_graphs#1",True,"Binary search finds a target in a sorted array by repeatedly halving the search range. You compare the target with the middle element: if they match, the search is complete. If the target is smaller, you search the left half; if it is larger, you search the right half. It operates in O(log n) time and O(1) space for the iterative version.
+
+```python
+def binary_search(nums, target):
+    lo, hi = 0, len(nums) - 1
+    while lo <= hi:
+        mid = (lo + hi) // 2
+        if nums[mid] == target:
+            return mid
+        if nums[mid] < target:
+            lo = mid + 1
+        else:
+            hi = mid - 1
+    return -1
+```
+
+Sources: [binary_search#1]",True,True
+What are common bugs when writing binary search?,binary_search,"binary_search#2, binary_search#3, trees_and_graphs#1",True,"Common bugs when writing binary search include:
+
+* **Off-by-one errors:** Failing to consistently decide whether `hi` is inclusive (`lo <= hi`) or exclusive (`lo < hi`) and updating `lo` and `hi` accordingly.
+* **Infinite loops:** Forgetting to use `mid + 1` or `mid - 1` when updating the search boundaries.
+* **Unsorted input:** Running binary search on an unsorted array, which produces wrong answers because binary search requires sorted data.
+
+```python
+# Prevent infinite loops by moving past mid
+lo = mid + 1
+hi = mid - 1
+```
+
+Sources: [binary_search#2]",True,True
+What does binary search on the answer mean?,binary_search,"binary_search#3, binary_search#2, trees_and_graphs#1",True,"Binary search on the answer is a technique used to search over a range of possible output values instead of searching directly inside an array. It works when a condition is monotonic, meaning the results form a sequence of `false` values followed by `true` values (or vice versa). You search the range of possible answers and use a check function to decide whether to keep the upper or lower half of the range. Examples include finding the minimum capacity needed to ship packages within D days or the smallest speed to eat all bananas in H hours.
+
+Sources: [binary_search#3]",True,True
+When should I use a linked list instead of an array?,linked_lists_stacks_queues,"linked_lists_stacks_queues#1, linked_lists_stacks_queues#2, arrays_and_two_pointers#3",True,"You should choose a linked list when your application requires frequent insertions and deletions at known positions, as these operations are O(1). In contrast, arrays require O(n) time for middle insertions. However, you should avoid linked lists if you need frequent random access, as they lack O(1) indexing and require O(n) time to reach the i-th element. Arrays are the better choice when indexing is the primary operation.
+
+Sources: [linked_lists_stacks_queues#1]",True,True
+How do I reverse a linked list in place?,linked_lists_stacks_queues,"linked_lists_stacks_queues#1, linked_lists_stacks_queues#2, arrays_and_two_pointers#3",True,"To reverse a linked list in place, walk the list while keeping three pointers: `prev`, `curr`, and `next`. At each step, point `curr.next` to `prev`, and then move all three pointers forward. This operation runs in O(n) time and takes O(1) extra space.
+
+```python
+def reverse(head):
+    prev = None
+    while head:
+        nxt = head.next
+        head.next = prev
+        prev, head = head, nxt
+    return prev
+```
+
+Sources: [linked_lists_stacks_queues#2]",True,True
+How do I check if brackets in a string are balanced?,linked_lists_stacks_queues,"linked_lists_stacks_queues#3, arrays_and_two_pointers#2, trees_and_graphs#1",True,"You can check if brackets in a string are balanced by using a stack data structure. Because a stack operates on a last-in, first-out (LIFO) basis, you push opening brackets onto the top of the stack as you read the string. When you encounter a closing bracket, you pop the top opening bracket from the stack to check for a match. Both push and pop operations at the top of the stack run in $O(1)$ time.
+
+Sources: [linked_lists_stacks_queues#3]",True,True
+Why use collections.deque for a queue in Python?,linked_lists_stacks_queues,"linked_lists_stacks_queues#4, hashing#3",True,"You should use `collections.deque` for a queue in Python because it provides O(1) time complexity for both `append` and `popleft` operations. In contrast, using a standard list with `list.pop(0)` results in O(n) time complexity, making it inefficient for queue operations.
+
+```python
+from collections import deque
+queue = deque()
+queue.append(1)
+queue.popleft()
+```
+
+Sources: [linked_lists_stacks_queues#4]",True,True
+What is the difference between BFS and DFS?,trees_and_graphs,trees_and_graphs#3,True,"Breadth-first search (BFS) explores graph neighbors level by level using a queue, making it ideal for finding the shortest path in an unweighted graph. In contrast, depth-first search (DFS) goes as deep as possible first using recursion or a stack. DFS is suited for tasks like cycle detection, topological sorting, and exploring connected components. Both algorithms run in O(V + E) time on an adjacency list and rely on a visited set to avoid processing a node twice.
+
+Sources: [trees_and_graphs#3]",True,True
+Which traversal of a binary search tree gives sorted order?,trees_and_graphs,"trees_and_graphs#1, trees_and_graphs#2, binary_search#2",True,"An in-order traversal of a binary search tree visits the nodes in sorted order. This traversal follows the pattern of visiting the left subtree, then the node itself, and finally the right subtree.
+
+Sources: [trees_and_graphs#1]",True,True
+Does Dijkstra's algorithm work with negative edge weights?,trees_and_graphs,"trees_and_graphs#4, dynamic_programming#4, sql_indexes_and_design#1",True,"No, Dijkstra's algorithm does not work with negative edge weights. If your graph contains negative weights, you should use the Bellman-Ford algorithm instead.
+
+Sources: [trees_and_graphs#4]",True,True
+What is the difference between memoization and tabulation?,dynamic_programming,dynamic_programming#2,True,"Memoization is a top-down approach where you write the natural recursion and cache the results, often using tools like `functools.lru_cache` in Python. Tabulation is a bottom-up approach that fills a table from the smallest subproblems upward using loops. 
+
+Tabulation is generally preferred for avoiding recursion-depth limits and allowing for space optimization. Conversely, memoization is typically quicker to implement.
+
+Example:
+- Memoization: `cache = {}; def solve(n): ...`
+- Tabulation: `dp = [0]*n; for i in range(n): ...`
+
+Sources: [dynamic_programming#2]",True,True
+How do I solve the climbing stairs problem efficiently?,dynamic_programming,"dynamic_programming#3, dynamic_programming#1, sorting_and_complexity#3",True,"To solve the climbing stairs problem efficiently, you can use dynamic programming to reduce the time complexity from O(2^n) to O(n). The problem follows the Fibonacci recurrence, where the number of ways to reach step `n` is the sum of the ways to reach the two preceding steps. By storing only the last two values, you can optimize the space complexity to O(1).
+
+```python
+def climb(n):
+    a, b = 1, 1
+    for _ in range(n):
+        a, b = b, a + b
+    return a
+```
+
+Sources: [dynamic_programming#3]",True,True
+Explain the 0/1 knapsack DP solution.,dynamic_programming,"dynamic_programming#4, dynamic_programming#1, linked_lists_stacks_queues#4",True,"The 0/1 knapsack problem involves selecting items with specific weights and values to maximize total value without exceeding a capacity $W$. You can solve this using a 1D DP array where `dp[w]` represents the maximum value achievable at capacity $w$. For each item, you iterate backwards from $W$ down to the item's weight to update the array: `dp[w] = max(dp[w], dp[w - weight] + value)`. This approach has a time complexity of $O(n \times W)$ and a space complexity of $O(W)$.
+
+```python
+for weight, value in items:
+    for w in range(W, weight - 1, -1):
+        dp[w] = max(dp[w], dp[w - weight] + value)
+```
+
+Sources: [dynamic_programming#4]",True,True
+Merge sort vs quick sort: which should I use?,sorting_and_complexity,"sorting_and_complexity#2, arrays_and_two_pointers#2, trees_and_graphs#3",True,"ERROR: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand ",False,"ERROR (Google 503, all models busy)"
+How do I find the k largest elements efficiently?,sorting_and_complexity,"sorting_and_complexity#3, sliding_window#2, sliding_window#1",True,"To find the k largest elements efficiently, you should use a min-heap of size k. As you iterate through the elements, push each one into the heap and pop the smallest element whenever the heap size exceeds k. This approach has a time complexity of O(n log k), which is more efficient than sorting the entire collection when k is small.
+
+Sources: [sorting_and_complexity#3]",True,True
+What is the difference between WHERE and HAVING in SQL?,sql_basics,"sql_basics#2, sql_basics#1, sql_joins#2",True,"The primary difference is the stage at which they filter data. WHERE filters individual rows before any grouping occurs. In contrast, HAVING filters groups after the GROUP BY clause has been applied, which allows it to be used with aggregate functions like COUNT or SUM.
+
+```sql
+SELECT city, COUNT(*)
+FROM orders
+WHERE status = 'delivered'
+GROUP BY city
+HAVING COUNT(*) > 100;
+```
+
+Sources: [sql_basics#2]",True,True
+Why can't I use a SELECT alias in the WHERE clause?,sql_basics,"sql_basics#1, sql_basics#2, sql_window_functions#3",True,"You cannot use a SELECT alias in the WHERE clause because of the logical order of execution in SQL. The database processes the WHERE clause before the SELECT clause. Since the alias is defined in the SELECT clause, it does not exist yet when the WHERE filter is applied.
+
+Sources: [sql_basics#1]",False,True
+How do I find customers who have never placed an order?,sql_joins,"sql_joins#2, sql_basics#1, trees_and_graphs#2",True,"To find customers who have never placed an order, you can use a `LEFT JOIN` on the orders table and filter for rows where the right side is `NULL`. Alternatively, you can use `NOT EXISTS` with a correlated subquery, which is often equally fast.
+
+```sql
+SELECT c.customer_id
+FROM customers c
+LEFT JOIN orders o ON o.customer_id = c.customer_id
+WHERE o.order_id IS NULL;
+```
+
+Sources: [sql_joins#2]",True,True
+What is the difference between RANK and DENSE_RANK?,sql_window_functions,"sql_window_functions#2, sql_window_functions#3",True,"RANK and DENSE_RANK both assign the same number to tied rows. The difference lies in how they handle subsequent ranks: RANK skips numbers after a tie (e.g., 1, 1, 3), whereas DENSE_RANK does not skip any numbers (e.g., 1, 1, 2). DENSE_RANK is generally preferred for ""Nth highest salary"" questions to ensure ties are handled correctly.
+
+Sources: [sql_window_functions#2]",False,True
+How do I get the top 2 products by revenue in each category?,sql_window_functions,"sql_window_functions#3, sql_window_functions#4",True,"To get the top 2 products by revenue in each category, you must use a CTE or subquery because window functions cannot be used directly in a `WHERE` clause. You should use `ROW_NUMBER()` partitioned by category and ordered by revenue in descending order, then filter for rows where the rank is less than or equal to 2.
+
+```sql
+WITH ranked AS (
+  SELECT category, product, revenue,
+         ROW_NUMBER() OVER (PARTITION BY category ORDER BY revenue DESC) AS rn
+  FROM sales
+)
+SELECT category, product, revenue FROM ranked WHERE rn <= 2;
+```
+
+Sources: [sql_window_functions#3]",True,True
+"How does a database index speed up queries, and what is the cost?",sql_indexes_and_design,"sql_indexes_and_design#1, arrays_and_two_pointers#1, arrays_and_two_pointers#4",True,"A database index speeds up queries by creating a separate sorted structure, typically a B-tree, which allows the database to locate rows in O(log n) time instead of performing a full table scan of O(n). This significantly improves the performance of `WHERE`, `JOIN`, and `ORDER BY` operations on the indexed columns.
+
+However, there are trade-offs to consider:
+* **Write performance:** Indexes slow down `INSERT`, `UPDATE`, and `DELETE` operations because the index must be updated alongside the table.
+* **Storage:** Indexes require additional disk space to store the separate structure.
+
+Sources: [sql_indexes_and_design#1]",True,True
+How do I deploy a Kubernetes cluster on AWS?,,,True,My notes don't cover this yet.,True,True

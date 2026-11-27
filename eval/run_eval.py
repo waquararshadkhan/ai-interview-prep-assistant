@@ -21,7 +21,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from rag import MODEL, NOT_COVERED, Retriever, answer, load_chunks, make_client  # noqa: E402
+from collections import Counter  # noqa: E402
+
+from rag import NOT_COVERED, Retriever, answer, load_chunks, make_client  # noqa: E402
 
 PAUSE_SECONDS = 5  # stay under the free tier's requests-per-minute limit
 
@@ -36,6 +38,7 @@ def main() -> None:
     client = make_client() if with_answers else None
 
     rows, retrieval_hits, answer_hits, in_scope = [], 0, 0, 0
+    models_used = Counter()
     total_in, total_out, total_time = 0, 0, 0.0
 
     for item in questions:
@@ -53,9 +56,13 @@ def main() -> None:
 
         if with_answers:
             start = time.time()
-            result = answer(client, retriever, item["q"])
+            try:
+                result = answer(client, retriever, item["q"])
+            except Exception as e:  # record the failure and keep going
+                result = {"answer": f"ERROR: {str(e)[:120]}", "usage": None, "model": None}
             total_time += time.time() - start
             if result["usage"]:  # an AI call was made - pause for the rate limit
+                models_used[result.get("model")] += 1
                 time.sleep(PAUSE_SECONDS)
             text = result["answer"]
             if result["usage"]:
@@ -80,7 +87,8 @@ def main() -> None:
     if with_answers:
         n = len(questions)
         print(f"Answers (keyword check): {answer_hits}/{n} ({answer_hits / n:.0%})")
-        print(f"Model: {MODEL} | avg latency: {total_time / n:.1f}s | "
+        print(f"Models used: {dict(models_used)}")
+        print(f"Avg latency: {total_time / n:.1f}s | "
               f"avg tokens per question in/out: {total_in // n}/{total_out // n} (free tier)")
     print(f"Details written to {out.relative_to(ROOT)}")
 
