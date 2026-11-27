@@ -2,7 +2,7 @@
 
 A small Streamlit app that answers DSA and SQL interview questions **only from a set of study notes**, shows which note sections it used, and says *"My notes don't cover this yet."* instead of guessing.
 
-**Live demo:** _add your Streamlit link here_
+**Live demo:** https://ai-interview-prep-assistant-apj5mpavpcmckobnwjwphs.streamlit.app/
 
 ## How it works
 
