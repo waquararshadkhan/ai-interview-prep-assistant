@@ -7,14 +7,14 @@ A small Streamlit app that answers DSA and SQL interview questions **only from a
 ## How it works
 
 ```
-question ──► TF-IDF search over notes/ (top 3 sections) ──► Claude answers from those sections only ──► answer + sources
+question ──► TF-IDF search over notes/ (top 3 sections) ──► Gemini answers from those sections only ──► answer + sources
                      │
                      └─ nothing relevant found ──► "My notes don't cover this yet." (no AI call)
 ```
 
 1. `notes/` holds 12 Markdown files (arrays, sliding window, hashing, binary search, linked lists, trees/graphs, DP, sorting, and four SQL topics). Each `## ` heading becomes one searchable section (45 in total).
 2. `rag.py` indexes the sections with TF-IDF (scikit-learn) and retrieves the 3 most similar to the question.
-3. Only those sections are sent to Claude (`claude-opus-5-5`, low effort) with instructions to answer from them, cite section ids, and refuse to use outside knowledge.
+3. Only those sections are sent to Google Gemini (`gemini-flash-latest`, free tier, temperature 0.2) with instructions to answer from them, cite section ids, and refuse to use outside knowledge.
 4. `app.py` is the Streamlit chat UI.
 
 **Why TF-IDF instead of embeddings?** With 45 short sections, keyword search already finds the right section for every in-scope test question. It also needs no extra model download, so the app stays light enough for the free Streamlit tier.
@@ -25,14 +25,14 @@ question ──► TF-IDF search over notes/ (top 3 sections) ──► Claude a
 
 ```bash
 python eval/run_eval.py            # retrieval only (free)
-python eval/run_eval.py --answers  # also scores answers (needs ANTHROPIC_API_KEY)
+python eval/run_eval.py --answers  # also scores answers (needs GEMINI_API_KEY)
 ```
 
 | Metric | Result |
 |---|---|
 | Right note section in top 3 (29 in-scope questions) | **29/29 (100%)** |
 | Answers containing the expected key ideas (keyword check) | _run with --answers_ |
-| Average latency / cost per question | _run with --answers_ |
+| Average latency per question | _run with --answers_ |
 
 Results are saved to `eval/results.csv` with an empty `answer_ok_manual` column for checking answers by hand.
 
@@ -40,7 +40,7 @@ Results are saved to `eval/results.csv` with an empty `answer_ok_manual` column 
 
 ```bash
 pip install -r requirements.txt
-set ANTHROPIC_API_KEY=your-key        # Windows (PowerShell: $env:ANTHROPIC_API_KEY="your-key")
+$env:GEMINI_API_KEY="your-key"        # PowerShell; free key at https://aistudio.google.com/apikey
 streamlit run app.py
 ```
 
@@ -48,7 +48,7 @@ streamlit run app.py
 
 1. Push this folder to a public GitHub repo.
 2. On share.streamlit.io, create a new app from the repo, with `app.py` as the main file.
-3. In **App settings → Secrets**, add `ANTHROPIC_API_KEY = "your-key"`.
+3. In **App settings → Secrets**, add `GEMINI_API_KEY = "your-key"`.
 
 ## Next improvements
 

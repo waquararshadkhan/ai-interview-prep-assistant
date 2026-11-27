@@ -1,8 +1,8 @@
 import os
 import time
 
-import anthropic
 import streamlit as st
+from google.genai import errors
 
 from rag import Retriever, answer, load_chunks, make_client
 
@@ -18,9 +18,9 @@ def get_retriever() -> Retriever:
 
 def get_api_key() -> str | None:
     try:
-        return st.secrets["ANTHROPIC_API_KEY"]
+        return st.secrets["GEMINI_API_KEY"]
     except Exception:
-        return os.environ.get("ANTHROPIC_API_KEY")
+        return os.environ.get("GEMINI_API_KEY")
 
 
 retriever = get_retriever()
@@ -38,7 +38,7 @@ with st.sidebar:
     st.write("- How does binary search work?")
 
 if not api_key:
-    st.error("No ANTHROPIC_API_KEY found. Add it in Streamlit secrets (or as an environment variable) to enable answers.")
+    st.error("No GEMINI_API_KEY found. Add it in Streamlit secrets (or as an environment variable) to enable answers.")
     st.stop()
 
 client = make_client(api_key)
@@ -61,17 +61,19 @@ if question:
             start = time.time()
             try:
                 result = answer(client, retriever, question)
-            except anthropic.AuthenticationError:
-                st.error("The API key was rejected. Check the key in Streamlit secrets.")
+            except errors.ClientError as e:
+                if e.code == 429:
+                    st.error("The free API limit was reached. Please try again in a minute.")
+                elif e.code in (400, 401, 403):
+                    st.error("The API key was rejected. Check GEMINI_API_KEY in Streamlit secrets.")
+                else:
+                    st.error(f"The AI service returned an error ({e.code}). Please try again.")
                 st.stop()
-            except anthropic.RateLimitError:
-                st.error("Too many requests right now. Please try again in a minute.")
+            except errors.ServerError:
+                st.error("The AI service is busy. Please try again in a moment.")
                 st.stop()
-            except anthropic.APIConnectionError:
-                st.error("Couldn't reach the AI service. Check the internet connection.")
-                st.stop()
-            except anthropic.APIStatusError as e:
-                st.error(f"The AI service returned an error ({e.status_code}). Please try again.")
+            except Exception:
+                st.error("Couldn't reach the AI service. Please try again.")
                 st.stop()
         st.markdown(result["answer"])
         if result["sources"]:

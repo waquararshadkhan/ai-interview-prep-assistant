@@ -1,7 +1,7 @@
 """Evaluate the assistant on 30 test questions.
 
 Part 1 - retrieval (free, no API key): is the right note section in the top 3 results?
-Part 2 - answers (needs ANTHROPIC_API_KEY, costs a few cents): does the answer contain
+Part 2 - answers (needs GEMINI_API_KEY, free tier): does the answer contain
 the expected key ideas, and does the out-of-scope question get "My notes don't cover this yet."?
 Results are written to eval/results.csv; check the answers by hand too, keyword
 matching is only a first pass.
@@ -21,9 +21,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from rag import Retriever, answer, load_chunks, make_client  # noqa: E402
+from rag import MODEL, NOT_COVERED, Retriever, answer, load_chunks, make_client  # noqa: E402
 
-NOT_COVERED = "My notes don't cover this yet."
+PAUSE_SECONDS = 5  # stay under the free tier's requests-per-minute limit
 
 
 def main() -> None:
@@ -31,8 +31,8 @@ def main() -> None:
     questions = json.loads((ROOT / "eval" / "questions.json").read_text(encoding="utf-8"))
     retriever = Retriever(load_chunks())
 
-    if with_answers and not os.environ.get("ANTHROPIC_API_KEY"):
-        sys.exit("Set ANTHROPIC_API_KEY to run the answer evaluation.")
+    if with_answers and not os.environ.get("GEMINI_API_KEY"):
+        sys.exit("Set GEMINI_API_KEY to run the answer evaluation.")
     client = make_client() if with_answers else None
 
     rows, retrieval_hits, answer_hits, in_scope = [], 0, 0, 0
@@ -55,6 +55,8 @@ def main() -> None:
             start = time.time()
             result = answer(client, retriever, item["q"])
             total_time += time.time() - start
+            if result["usage"]:  # an AI call was made - pause for the rate limit
+                time.sleep(PAUSE_SECONDS)
             text = result["answer"]
             if result["usage"]:
                 total_in += result["usage"]["input_tokens"]
@@ -78,10 +80,8 @@ def main() -> None:
     if with_answers:
         n = len(questions)
         print(f"Answers (keyword check): {answer_hits}/{n} ({answer_hits / n:.0%})")
-        print(f"Avg latency: {total_time / n:.1f}s | tokens in/out: {total_in}/{total_out}")
-        # Claude Opus 5.5 list price: $4 per 1M input tokens, $20 per 1M output tokens
-        cost = total_in / 1e6 * 4 + total_out / 1e6 * 20
-        print(f"Approx. cost for {n} questions: ${cost:.3f} (${cost / n:.4f} per question)")
+        print(f"Model: {MODEL} | avg latency: {total_time / n:.1f}s | "
+              f"avg tokens per question in/out: {total_in // n}/{total_out // n} (free tier)")
     print(f"Details written to {out.relative_to(ROOT)}")
 
 
